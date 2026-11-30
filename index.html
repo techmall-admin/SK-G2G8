@@ -249,17 +249,24 @@ details li{margin:3px 0}
   </div>
 
   <div class="view" id="view-ragnarok" role="tabpanel" aria-labelledby="tab-ragnarok" hidden>
-  <section class="card plan" id="plan-card">
-    <h2>Ragnarök plan</h2>
-    <div class="fields rag-top">
-      <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf now</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
-      <div class="f"><label for="plan-done">Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="16" inputmode="numeric" aria-describedby="plan-of"><span id="plan-of" style="white-space:nowrap">/ 16</span></div></div>
-      <input id="plan-total" type="hidden"><input id="plan-next" type="hidden">
-      <select id="plan-target" hidden></select><p id="plan-dates" hidden></p>
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <h2><span class="n">1</span>Your Wolf</h2>
+        <p class="sub">Type what you have now.</p>
+        <div class="fields" style="margin-top:12px">
+          <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf now</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
+        </div>
+        <div hidden><input id="plan-done"><span id="plan-of"></span><input id="plan-total"><input id="plan-next"><select id="plan-target"></select><p id="plan-dates"></p></div>
+      </section>
     </div>
-    <div id="plan-summary"></div>
-    <div class="tbl-wrap"><table class="road" id="plan-history"></table></div>
-  </section>
+    <div class="col">
+      <section class="card" id="plan-card">
+        <div id="plan-summary"></div>
+        <div class="tbl-wrap"><table class="check" id="plan-history"></table></div>
+      </section>
+    </div>
+  </div>
 
   </div>
 
@@ -318,7 +325,8 @@ function load(){try{var raw=localStorage.getItem('gp-state');if(raw){var saved=J
     syncRag();if(advanceByDate())save();return;}}catch(e){}
   S=clone(EXAMPLE);isExample=true;syncRag();}
 // Finished and season size are the source; "left" and the clan's next Ragnarök follow from them.
-function syncRag(){var P=S.plan;P.total=16;P.next='';P.done=Math.min(Math.max(P.done||0,0),P.total);
+function syncRag(){var P=S.plan;P.total=16;P.next='';P.done=0;for(var k=1;k<=16;k++)if(daysUntil(ragDate(k))<0)P.done=k; // finished = its day has passed
+  P.done=Math.min(Math.max(P.done||0,0),P.total);
   P.left=P.total-P.done;S.clan.rag=Math.min(P.done+1,16);}
 // Once a Ragnarök's day has passed, count it as finished and move the next date 4 days on.
 function advanceByDate(){var P=S.plan,moved=false;
@@ -328,7 +336,8 @@ function advanceByDate(){var P=S.plan,moved=false;
 var RAG_EVERY=4;
 function isoOf(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function addDays(iso,n){var d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+n);return isoOf(d);}
-function ragDate(k){return S.plan.next?addDays(S.plan.next,(k-(S.plan.done+1))*RAG_EVERY):'';} // date of Ragnarök #k
+var RAG_ANCHOR={n:7,date:'2026-11-30'};
+function ragDate(k){return addDays(RAG_ANCHOR.date,(k-RAG_ANCHOR.n)*(RAG_EVERY||4));} // date of Ragnarök #k
 function fDate(iso){return iso?new Date(iso+'T00:00:00').toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'}):'';}
 function daysUntil(iso){var t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(iso+'T00:00:00')-t)/86400000);}
 // Saves to this browser. Called on every change (autosave) and by the Save button.
@@ -601,27 +610,22 @@ function coinCard(name,col,cost,have,need,per,L,fmt){
     '<div class="split"><span>Target '+fmt(cost)+'</span><span class="pos">You have '+fmt(have)+'</span></div>'+
     (done||L<=0?'':'<div class="s" style="margin-top:6px">About '+fmt(per)+' per Ragnarök over the '+L+' left</div>')+'</div>';}
 function renderPlan(){
-  renderClan();updateTabCounts();
-  var P=S.plan, next=S.grade+1, sum=document.getElementById('plan-summary'), hist=document.getElementById('plan-history');
-  // goal options: grades above the one you have
-  var opts='';for(var n=Math.min(next,8);n<=8;n++)opts+='<option value="'+n+'">G'+n+'</option>';
-  if(targetSel.innerHTML!==opts)targetSel.innerHTML=opts;
-  P.target=Math.min(Math.max(P.target,next),8);targetSel.value=P.target;targetSel.disabled=next>8;
-  [['plan-total',P.total],['plan-done',Math.min(P.done+1,P.total)],['plan-next',P.next||'']].forEach(function(x){var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
-  document.getElementById('plan-of').textContent='/ '+P.total;
-  var dn=document.getElementById('plan-dates');
-  if(!P.left)dn.textContent='All Ragnaröks of the season are finished.';
-  else if(P.next){var dd=daysUntil(P.next);
-    dn.textContent='Next: Ragnarök #'+(P.done+1)+' on '+fDate(P.next)+(dd>0?' (in '+dd+' day'+(dd===1?'':'s')+')':dd===0?' (today)':'')+
-      '. Last: #'+P.total+' on '+fDate(ragDate(P.total))+'. One every '+RAG_EVERY+' days; once a date passes it counts as finished.';}
-  else dn.textContent='Ragnarök comes every '+RAG_EVERY+' days. Set the next date to see when each one happens.';
-
-  // Wolf follows the clan coin map: each Ragnarök has its own target. Collect more and the next one asks for less; collect less and it asks for more.
-  var k=P.done+1, have=S.wolf, saving=k<=CLAN_SAVE_END;
-  var evTarget=incOf(k), evNeed=saving?Math.max(cumTo(k)-have,0):evTarget, before=cumTo(k-1);
-  var saveGoal=cumTo(CLAN_SAVE_END), saveNeed=Math.max(saveGoal-have,0);
-  var h='<div class="bigs" style="grid-template-columns:1fr">'+eventCard(k,evTarget,evNeed,saving?Math.max(have-before,0):0,saving)+'</div>', alerts=[];
-  sum.innerHTML=h+alerts.join('');
+  syncRag();renderClan();updateTabCounts();
+  var P=S.plan, sum=document.getElementById('plan-summary');
+  var k=P.done+1, have=S.wolf, over=k>P.total;
+  if(over){sum.innerHTML='<div class="res-head"><span class="gbadge" style="background:var(--accent)">✓</span><h2>Season finished</h2></div>';renderSeason(have);return;}
+  var today=daysUntil(ragDate(k))===0, saving=k<=CLAN_SAVE_END;
+  var plan=incOf(k), need=saving?Math.max(cumTo(k)-have,0):plan, got=saving?Math.max(have-cumTo(k-1),0):0, done=need<0.0005;
+  var pct=plan>0?Math.min(got/plan*100,100):100;
+  var h='<div class="res-head"><span class="gbadge" style="background:var(--accent)">#'+k+'</span><div><h2>'+(today?'Ragnarök today':'Next Ragnarök')+'</h2>'+
+    '<div class="note" style="margin:2px 0 0">'+fDate(ragDate(k))+' · '+(clanStep(k)||'')+'</div></div><div class="sp"></div>'+
+    '<span class="pill '+(done?'ok':'warn')+'">'+(done?'Done for this event':'Collect '+fM(need))+'</span></div>';
+  h+='<div class="bigs">'+
+    '<div class="big"><div class="v" style="color:'+(done?'var(--ok)':'var(--bad)')+'">'+(done?'0':fM(need))+'</div><div class="k">Wolf needed '+(today?'today':'next event')+'</div></div>'+
+    '<div class="big"><div class="v">'+(plan?fM(plan):'0')+'</div><div class="k">Plan for this event</div></div>'+
+    '<div class="big"><div class="v" style="color:var(--ok)">'+fM(have)+'</div><div class="k">Wolf you have</div></div></div>';
+  if(saving&&plan)h+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%;background:var(--ok)"></i></div><div class="bar-cap"><span>Collected for this event: '+fM(Math.min(got,plan))+'</span><span>'+Math.floor(pct)+'%</span></div>';
+  sum.innerHTML=h+'<div style="height:14px"></div>';
   renderSeason(have);
 }
 
@@ -644,20 +648,18 @@ function goalCard(name,col,label,cost,have,need,fmt){
 // The whole season, one row per Ragnarök, from the coin map.
 function clanStep(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)return CLAN[i].step;return '';}
 function renderSeason(have){
-  var P=S.plan, hist=document.getElementById('plan-history'), showDate=!!P.next, pre=showDate?3:2;
-  var h='<thead><tr><th>Ragnarök</th>'+(showDate?'<th>Date</th>':'')+'<th>Status</th><th>Plan</th><th>Needed</th></tr></thead><tbody>';
-  h+='<tr class="next"><td colspan="'+pre+'" style="text-align:left;font-family:var(--f-body);font-weight:600">Wolf now</td><td></td><td class="pos"><b>'+fM(have)+'</b></td></tr>';
-  var mark=have; // what you will have if each coming event brings exactly what it still needs
+  var P=S.plan, hist=document.getElementById('plan-history');
+  var h='<thead><tr><th>Ragnarök</th><th>Date</th><th class="r">Plan</th><th class="r">Needed</th><th class="r">Status</th></tr></thead><tbody>';
+  var mark=have, nextShown=false; // what you will have if each coming event brings exactly what it still needs
   for(var k=1;k<=P.total;k++){
-    var done=k<=P.done, isNext=k===P.done+1, inc=incOf(k), saving=k<=CLAN_SAVE_END;
-    var running=isNext&&(!P.next||daysUntil(P.next)<=0), afterRun=k===P.done+2&&(!P.next||daysUntil(P.next)<=0);
-    var st=done?'<span class="st ok">Done</span>':running?'<span class="st" style="background:var(--ok);color:#fff">Running</span>':(isNext||afterRun)?'<span class="st" style="background:var(--accent);color:#fff">Next</span>':'<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
-    var need='';
+    var dd=daysUntil(ragDate(k)), done=dd<0, inc=incOf(k), saving=k<=CLAN_SAVE_END, st, need='—', cls='';
+    if(done)st='<span class="st ok">Done</span>';
+    else if(dd===0){st='<span class="st" style="background:var(--ok);color:#fff">Running</span>';nextShown=false;}
+    else if(!nextShown&&(k===P.done+1||k===P.done+2&&daysUntil(ragDate(P.done+1))===0)){st='<span class="st" style="background:var(--accent);color:#fff">Next</span>';nextShown=true;}
+    else st='<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
     if(!done){var n=saving?Math.max(cumTo(k)-mark,0):inc; if(saving)mark=Math.max(mark,cumTo(k));
-      need=n<0.0005?'<td class="pos">'+(inc?'0 ✓':'—')+'</td>':'<td class="neg">'+(isNext?'<b>':'')+fM(n)+(isNext?'</b>':'')+'</td>';}
-    else need='<td>—</td>';
-    h+='<tr class="'+(done?'done':'')+'"><td>#'+k+'</td>'+(showDate?'<td style="font-family:var(--f-body)">'+fDate(ragDate(k))+'</td>':'')+
-      '<td>'+st+'</td><td>'+(inc?fM(inc):'—')+'</td>'+need+'</tr>';
+      need=n<0.0005?(inc?'<span class="pos">0 ✓</span>':'—'):'<span class="neg">'+(k===P.done+1?'<b>':'')+fM(n)+(k===P.done+1?'</b>':'')+'</span>';}
+    h+='<tr'+(done?' style="opacity:.55"':'')+'><td>#'+k+'</td><td>'+fDate(ragDate(k))+'</td><td class="r">'+(inc?fM(inc):'—')+'</td><td class="r">'+need+'</td><td class="r">'+st+'</td></tr>';
   }
   hist.innerHTML=h+'</tbody>';
 }
