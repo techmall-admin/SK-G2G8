@@ -629,7 +629,7 @@ function renderPlan(){
     '<div class="big"><div class="v" style="color:'+(done?'var(--ok)':'var(--bad)')+'">'+(done?'0 ✓':fM(left))+'</div><div class="k">Still needed '+(today?'today':'next event')+' (max '+fM(plan||0)+')</div></div>'+
     '<div class="big"><div class="v" style="color:'+(short?'var(--bad)':'var(--ok)')+'">'+(short?fM(short):'0')+'</div><div class="k">Deficit (behind the plan)</div></div>'+
     '<div class="big"><div class="v" style="color:var(--ok)">'+fM(have)+'</div><div class="k">Wolf you have</div></div></div>';
-  if(target)h+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%;background:var(--ok)"></i></div><div class="bar-cap"><span>Collected today: '+fM(Math.max(got,0))+' of '+fM(target)+'</span><span>'+Math.floor(pct)+'%</span></div>';
+  if(target)h+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%;background:var(--ok)"></i></div><div class="bar-cap"><span>Collected today: '+fM(Math.max(got,0))+' · target '+fM(target)+'</span><span>'+Math.floor(pct)+'%</span></div>';
   if(short&&saving){var end=cumTo(CLAN_SAVE_END), reach=end-short;
     h+='<div class="alert bad" style="margin-top:12px">Each Ragnarök gives at most 160M, so this deficit does not go away by itself. At 160M per event you reach '+fM(reach)+' by Ragnarök '+CLAN_SAVE_END+', '+fM(short)+' short of '+fM(end)+'.</div>';}
   sum.innerHTML=h+'<div style="height:14px"></div>';
