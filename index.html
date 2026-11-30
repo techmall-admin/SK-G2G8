@@ -254,9 +254,8 @@ details li{margin:3px 0}
         <div class="fields">
           <div class="f"><label for="plan-target">Goal grade</label><div class="in"><select id="plan-target"></select></div></div>
           <div class="f"><label for="plan-total">Ragnaröks in the season</label><div class="in"><input id="plan-total" type="number" min="1" max="99" inputmode="numeric"></div></div>
-          <div class="f"><label for="plan-done">Current Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="99" inputmode="numeric"></div></div>
+          <div class="f"><label for="plan-done">Current Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="99" inputmode="numeric" aria-describedby="plan-of"><span id="plan-of" style="white-space:nowrap">/ 16</span></div></div>
           <div class="f"><label for="plan-next">Next Ragnarök date</label><div class="in"><input id="plan-next" type="date"></div></div>
-          <div class="f"><label>Left</label><div class="in"><input id="plan-left" type="text" readonly tabindex="-1" aria-label="Ragnaröks left"></div></div>
         </div>
         <p class="note" style="margin:0" id="plan-dates">Ragnarök comes every 4 days. Set the next date to see when each one happens.</p>
         <div class="logbox">
@@ -619,7 +618,7 @@ function renderPlan(){
   if(targetSel.innerHTML!==opts)targetSel.innerHTML=opts;
   P.target=Math.min(Math.max(P.target,next),8);targetSel.value=P.target;targetSel.disabled=next>8;
   [['plan-total',P.total],['plan-done',Math.min(P.done+1,P.total)],['plan-next',P.next||'']].forEach(function(x){var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
-  document.getElementById('plan-left').value=P.left+' of '+P.total;
+  document.getElementById('plan-of').textContent='/ '+P.total;
   var dn=document.getElementById('plan-dates');
   if(!P.left)dn.textContent='All Ragnaröks of the season are finished.';
   else if(P.next){var dd=daysUntil(P.next);
