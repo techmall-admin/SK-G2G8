@@ -254,7 +254,7 @@ details li{margin:3px 0}
         <div class="fields">
           <div class="f"><label for="plan-target">Goal grade</label><div class="in"><select id="plan-target"></select></div></div>
           <div class="f"><label for="plan-total">Ragnaröks in the season</label><div class="in"><input id="plan-total" type="number" min="1" max="99" inputmode="numeric"></div></div>
-          <div class="f"><label for="plan-done">Ragnaröks finished</label><div class="in"><input id="plan-done" type="number" min="0" max="99" inputmode="numeric"></div></div>
+          <div class="f"><label for="plan-done">Current Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="99" inputmode="numeric"></div></div>
           <div class="f"><label for="plan-next">Next Ragnarök date</label><div class="in"><input id="plan-next" type="date"></div></div>
           <div class="f"><label>Left</label><div class="in"><input id="plan-left" type="text" readonly tabindex="-1" aria-label="Ragnaröks left"></div></div>
         </div>
@@ -619,7 +619,7 @@ function renderPlan(){
   var opts='';for(var n=Math.min(next,8);n<=8;n++)opts+='<option value="'+n+'">G'+n+'</option>';
   if(targetSel.innerHTML!==opts)targetSel.innerHTML=opts;
   P.target=Math.min(Math.max(P.target,next),8);targetSel.value=P.target;targetSel.disabled=next>8;
-  [['plan-total',P.total],['plan-done',P.done],['plan-next',P.next||'']].forEach(function(x){var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
+  [['plan-total',P.total],['plan-done',Math.min(P.done+1,P.total)],['plan-next',P.next||'']].forEach(function(x){var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
   document.getElementById('plan-left').value=P.left+' of '+P.total;
   var dn=document.getElementById('plan-dates');
   if(!P.left)dn.textContent='All Ragnaröks of the season are finished.';
@@ -632,13 +632,7 @@ function renderPlan(){
   var k=P.done+1, have=S.wolf, saving=k<=CLAN_SAVE_END;
   var evTarget=incOf(k), evNeed=saving?Math.max(cumTo(k)-have,0):evTarget, before=cumTo(k-1);
   var saveGoal=cumTo(CLAN_SAVE_END), saveNeed=Math.max(saveGoal-have,0);
-  var h='<div class="bigs two">'+
-    eventCard(k,evTarget,evNeed,saving?Math.max(have-before,0):0,saving)+
-    goalCard('Wolf','var(--wolf)','Saving goal by Ragnarök '+CLAN_SAVE_END,saveGoal,have,saveNeed,fM)+'</div>';
-  var alerts=[];
-  if(next<=8){var t=totals(P.target), needD=Math.max(t.d-S.dragon,0);
-    alerts.push('<div class="alert '+(needD?'info':'ok')+'" style="font-weight:400"><i class="dot" style="background:var(--dragon)"></i> Dragon for G'+P.target+': target '+fD(t.d)+', you have <span class="pos"><b>'+fD(S.dragon)+'</b></span>, still needed <span class="'+(needD?'neg':'pos')+'"><b>'+(needD?fD(needD):'0 ✓')+'</b></span>.</div>');}
-  if(saving&&have>before+evTarget)alerts.push('<div class="alert ok">You are '+fM(have-cumTo(k))+' ahead of the plan. That comes off the next Ragnaröks.</div>');
+  var h='<div class="bigs" style="grid-template-columns:1fr">'+eventCard(k,evTarget,evNeed,saving?Math.max(have-before,0):0,saving)+'</div>', alerts=[];
   sum.innerHTML=h+alerts.join('');
   renderSeason(have);
 }
@@ -683,7 +677,7 @@ function renderSeason(have){
 }
 targetSel.addEventListener('change',function(){S.plan.target=+this.value;touch();renderPlan();});
 document.getElementById('plan-total').addEventListener('input',function(){var v=parseInt(this.value,10);if(isNaN(v))return;S.plan.total=v;syncRag();touch();renderPlan();});
-document.getElementById('plan-done').addEventListener('input',function(){var v=parseInt(this.value,10);if(isNaN(v))return;S.plan.done=v;syncRag();touch();renderPlan();});
+document.getElementById('plan-done').addEventListener('input',function(){var v=parseInt(this.value,10);if(isNaN(v))return;S.plan.done=Math.max(v-1,0);syncRag();touch();renderPlan();});
 document.getElementById('plan-next').addEventListener('change',function(){S.plan.next=this.value||'';advanceByDate();touch();renderPlan();});
 // balance inputs in this tab write the same Wolf / Dragon as the Calculator tab
 document.getElementById('rb-wolf').addEventListener('input',function(){var v=parseFloat(this.value);S.wolf=isNaN(v)?0:Math.max(v,0);touch();renderInputs();renderResults();});
