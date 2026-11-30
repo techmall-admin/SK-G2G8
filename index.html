@@ -265,7 +265,13 @@ details li{margin:3px 0}
             <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
             <div class="f"><div class="lrow"><label for="rb-dragon"><i class="dot" style="background:var(--dragon)"></i>Dragon</label><div class="seg" data-f="dragon" role="group" aria-label="Dragon unit"><button type="button" data-u="K" title="Thousands">K</button><button type="button" data-u="M" title="Millions">M</button></div></div><div class="in"><input id="rb-dragon" type="number" min="0" step="any" inputmode="decimal"></div></div>
           </div>
-          <p class="note" style="margin-top:8px">Type what you really have after spending. These are the same numbers as in the Calculator tab.</p>
+          <p class="note" style="margin-top:8px">Type what you really have after spending. These are the same numbers as in the Calculator tab. As you collect today, raise them and today's need goes down by the same amount.</p>
+          <div class="group-label">At the start of today's Ragnarök</div>
+          <div class="fields">
+            <div class="f"><label for="rs-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf</label><div class="in"><input id="rs-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
+            <div class="f"><label for="rs-dragon"><i class="dot" style="background:var(--dragon)"></i>Dragon</label><div class="in"><input id="rs-dragon" type="number" min="0" step="any" inputmode="decimal"><span id="rs-dragon-u">M</span></div></div>
+          </div>
+          <p class="note" style="margin-top:8px">Set on its own when a new Ragnarök starts. Today's share is worked out from it, so it stays fixed during the day.</p>
         </div>
       </div>
       <div id="plan-summary" class="col"></div>
@@ -602,13 +608,19 @@ document.getElementById('jumps').addEventListener('click',function(e){
 document.getElementById('clan-rag').addEventListener('input',function(){var v=parseInt(this.value,10);if(isNaN(v))return;
   S.plan.done=v;syncRag();touch();renderPlan();});
 
-// One coin card: what you collected (green) against what is still needed (red), with a bar.
-function coinCard(name,col,have,cost,need,per,L,fmt){
-  var pct=cost>0?Math.min(have/cost,1)*100:100;
-  return '<div class="big coin"><div class="k"><i class="dot" style="background:'+col+'"></i>'+name+'</div>'+
-    '<div class="v '+(need?'neg':'pos')+'">'+(need?fmt(per):'0')+'</div><div class="s">needed per event from now'+(need&&L>0?' ('+L+' left)':'')+'</div>'+
-    '<div class="bar" role="img" aria-label="'+name+': '+fmt(have)+' collected, '+fmt(need)+' still needed"><span style="width:'+pct.toFixed(1)+'%"></span></div>'+
-    '<div class="split"><span class="pos">Collected '+fmt(Math.min(have,cost||have))+'</span><span class="neg">Still needed '+fmt(need)+'</span></div></div>';}
+// The balance you had when today's Ragnarök started. Today's share is measured from it, so it does not move while you collect.
+function ensureBase(){var P=S.plan,k=P.done+1,b=P.base;
+  if(!b||b.rag!==k){b=P.base={rag:k,w:S.wolf,d:S.dragon};}
+  if(S.wolf<b.w)b.w=S.wolf; if(S.dragon<b.d)b.d=S.dragon; // a lower balance means you spent or fixed a typo
+  return b;}
+// One coin card for today: today's share, what you collected today (green), what is still needed today (red).
+function coinCard(name,col,share,got,goalLeft,L,fmt){
+  var left=Math.max(share-got,0), pct=share>0?Math.min(got/share,1)*100:100, done=left<0.0005;
+  return '<div class="big coin"><div class="k"><i class="dot" style="background:'+col+'"></i>'+name+': still needed today</div>'+
+    '<div class="v '+(done?'pos':'neg')+'">'+(done?'0 ✓':fmt(left))+'</div>'+
+    '<div class="bar" role="img" aria-label="'+name+': '+fmt(got)+' of '+fmt(share)+' collected today"><span style="width:'+pct.toFixed(1)+'%"></span></div>'+
+    '<div class="split"><span class="pos">Collected today '+fmt(Math.max(got,0))+'</span><span>Today&rsquo;s share '+fmt(share)+'</span></div>'+
+    '<div class="s" style="margin-top:6px">Whole goal: '+fmt(goalLeft)+' still to go'+(L>0?' over '+L+' event'+(L===1?'':'s'):'')+'</div></div>';}
 function renderPlan(){
   renderClan();updateTabCounts();
   var P=S.plan, next=S.grade+1, sum=document.getElementById('plan-summary'), hist=document.getElementById('plan-history');
@@ -628,24 +640,26 @@ function renderPlan(){
   if(next>8){sum.innerHTML='<div class="alert ok">You have G8. Nothing left to save for.</div>';}
   else{
     var t=totals(P.target), needW=Math.max(t.w-S.wolf,0), needD=Math.max(t.d-S.dragon,0), L=P.left;
-    var perW=L>0?needW/L:needW, perD=L>0?needD/L:needD;
-    var h='<div class="bigs two">'+coinCard('Wolf','var(--wolf)',S.wolf,t.w,needW,perW,L,fM)+coinCard('Dragon','var(--dragon)',S.dragon,t.d,needD,perD,L,fD)+'</div>';
+    var B=ensureBase();syncStartInputs();var baseNeedW=Math.max(t.w-B.w,0), baseNeedD=Math.max(t.d-B.d,0);
+    var perW=L>0?baseNeedW/L:baseNeedW, perD=L>0?baseNeedD/L:baseNeedD; // today's share, fixed for the day
+    var gotW=S.wolf-B.w, gotD=S.dragon-B.d;
+    var h='<div class="bigs two">'+coinCard('Wolf','var(--wolf)',perW,gotW,needW,L,fM)+coinCard('Dragon','var(--dragon)',perD,gotD,needD,L,fD)+'</div>';
     // Everything is measured from your real balance now (coins you spent are already gone from it).
     var alerts=['<div class="alert info" style="font-weight:400">You have <b>'+fM(S.wolf)+'</b> Wolf and <b>'+fD(S.dragon)+'</b> Dragon now. Reaching G'+P.target+' costs '+fM(t.w)+' Wolf and '+fD(t.d)+' Dragon in shop buys.</div>'];
     if(!needW&&!needD)alerts.push('<div class="alert ok">Your balance already covers G'+P.target+'.</div>');
     else if(L<=0)alerts.push('<div class="alert bad">No events left. You are short '+fM(needW)+' Wolf and '+fD(needD)+' Dragon.</div>');
-    else alerts.push('<div class="alert '+(perW>160.005?'bad':'ok')+'">Collect '+fM(perW)+' Wolf and '+fD(perD)+' Dragon in each of the next '+L+' events.'+(perW>160.005?' That is more than the 160M a full Wolf usually gives.':'')+'</div>');
+    else alerts.push('<div class="alert '+(perW>160.005?'bad':'ok')+'">Today&rsquo;s share (Ragnarök #'+(P.done+1)+'): '+fM(perW)+' Wolf and '+fD(perD)+' Dragon. Do the same in each of the '+L+' events left and you reach G'+P.target+'.'+(perW>160.005?' That is more than the 160M a full Wolf usually gives.':'')+'</div>');
     if(t.runs>L)alerts.push('<div class="alert bad">You need '+t.runs+' shop buys to reach G'+P.target+' but have '+L+' events. Earn more VP in battle to need fewer buys.</div>');
     else if(t.runs)alerts.push('<div class="alert ok" style="font-weight:400">Shop buys needed: '+t.runs+' of your '+L+' events.</div>');
     sum.innerHTML=h+alerts.join('');
   }
 
-  renderSeason(perW||0,perD||0,next>8,needW||0,needD||0);
+  renderSeason(perW||0,perD||0,next>8,needW||0,needD||0,gotW||0,gotD||0);
 }
 
 // The whole season, one row per Ragnarök: what happened, what is next, and what each coming event must bring.
 function clanStep(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)return CLAN[i].step;return '';}
-function renderSeason(perW,perD,allDone,needW,needD){
+function renderSeason(perW,perD,allDone,needW,needD,gotW,gotD){
   var P=S.plan, hist=document.getElementById('plan-history'), showDate=!!P.next, pre=showDate?4:3;
   var h='<thead><tr><th>Ragnarök</th>'+(showDate?'<th>Date</th>':'')+'<th>Status</th><th style="text-align:left">Clan plan step</th>'+
     '<th>Collect Wolf</th><th>Collect Dragon</th><th>Wolf still needed after</th><th>Dragon still needed after</th></tr></thead><tbody>';
@@ -658,8 +672,8 @@ function renderSeason(perW,perD,allDone,needW,needD){
     var st=done?'<span class="st ok">Done</span>':isNext?'<span class="st" style="background:var(--accent);color:#fff">Next</span>':'<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
     h+='<tr class="'+(done?'done':'')+'"><td>#'+k+'</td>'+(showDate?'<td style="font-family:var(--f-body)">'+fDate(ragDate(k))+'</td>':'')+
       '<td>'+st+'</td><td style="text-align:left;font-family:var(--f-body)">'+(clanStep(k)||'—')+'</td>'+
-      '<td>'+(show?(isNext?'<b>':'')+'+'+fM(perW)+(isNext?'</b>':''):'')+'</td><td>'+(show?(isNext?'<b>':'')+'+'+fD(perD)+(isNext?'</b>':''):'')+'</td>'+
-      left(needW-perW*ahead,fM,show)+left(needD-perD*ahead,fD,show)+'</tr>';
+      '<td>'+(show?(isNext?'<b>':'')+'+'+fM(isNext?Math.max(perW-gotW,0):perW)+(isNext?'</b>':''):'')+'</td><td>'+(show?(isNext?'<b>':'')+'+'+fD(isNext?Math.max(perD-gotD,0):perD)+(isNext?'</b>':''):'')+'</td>'+
+      left(needW-Math.max(perW-gotW,0)-perW*(ahead-1),fM,show)+left(needD-Math.max(perD-gotD,0)-perD*(ahead-1),fD,show)+'</tr>';
   }
   hist.innerHTML=h+'</tbody>';
 }
@@ -671,12 +685,19 @@ document.getElementById('plan-next').addEventListener('change',function(){S.plan
 document.getElementById('rb-wolf').addEventListener('input',function(){var v=parseFloat(this.value);S.wolf=isNaN(v)?0:Math.max(v,0);touch();renderInputs();renderResults();});
 document.getElementById('rb-dragon').addEventListener('input',function(){var v=parseFloat(this.value);S.dragon=(isNaN(v)?0:Math.max(v,0))*UNITS.dragon[S.dragonUnit];touch();renderInputs();renderResults();});
 
+document.getElementById('rs-wolf').addEventListener('input',function(){var v=parseFloat(this.value);if(isNaN(v))return;var b=ensureBase();b.w=Math.min(Math.max(v,0),S.wolf);touch();renderPlan();});
+document.getElementById('rs-dragon').addEventListener('input',function(){var v=parseFloat(this.value);if(isNaN(v))return;var b=ensureBase();b.d=Math.min(Math.max(v,0)*UNITS.dragon[S.dragonUnit],S.dragon);touch();renderPlan();});
+function syncStartInputs(){
+  var B=ensureBase();[['rs-wolf',+B.w.toPrecision(6)],['rs-dragon',+(B.d/UNITS.dragon[S.dragonUnit]).toPrecision(6)]].forEach(function(x){
+    var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
+  document.getElementById('rs-dragon-u').textContent=S.dragonUnit;}
 function renderInputs(){
   FIELDS.forEach(function(id){document.getElementById(id).value=S[id]||S[id]===0?S[id]:'';});
   document.getElementById('proj').value=+(S.proj/1000).toFixed(3);
   document.getElementById('gold').value=+(S.gold/1000).toFixed(3);
   [['rb-wolf',+S.wolf.toPrecision(6)],['rb-dragon',+(S.dragon/UNITS.dragon[S.dragonUnit]).toPrecision(6)]].forEach(function(x){
     var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
+  syncStartInputs();
   Object.keys(UNITS).forEach(function(f){
     document.getElementById(f).value=+(S[f]/(UNITS[f][S[f+'Unit']]||1)).toPrecision(6);
     [].forEach.call(document.querySelectorAll('.seg[data-f="'+f+'"] button'),function(b){b.setAttribute('aria-pressed',b.dataset.u===S[f+'Unit']?'true':'false');});});
