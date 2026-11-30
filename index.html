@@ -136,6 +136,9 @@ header .sp{flex:1}
 .road .step{display:inline-flex;vertical-align:middle}
 .road .step button{width:26px;height:26px;font-size:14px}
 .road .step output{min-width:28px;font-size:13px}
+.rag-top{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 12px}
+@media (max-width:640px){.rag-top{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#plan-summary .big.coin{padding:12px 14px;margin-bottom:12px}
 .plan-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start;margin-bottom:16px}
 @media (max-width:900px){.plan-grid{grid-template-columns:minmax(0,1fr)}}
 .in select{border:0;outline:0;background:transparent;font:inherit;font-weight:500;padding:8px 10px;width:100%;color:var(--fg)}
@@ -248,26 +251,14 @@ details li{margin:3px 0}
   <div class="view" id="view-ragnarok" role="tabpanel" aria-labelledby="tab-ragnarok" hidden>
   <section class="card plan" id="plan-card">
     <h2>Ragnarök plan</h2>
-    <p class="sub">Ragnarök events are limited. Keep your Wolf and Dragon balance up to date. Wolf follows the clan coin map: nothing in Ragnarök 1–3, 160 in each of 4–9, 220 in 10. Collect more and the next Ragnarök asks for less; collect less and it asks for more.</p>
-    <div class="plan-grid">
-      <div class="col">
-        <div class="fields">
-          <div class="f"><label for="plan-target">Goal grade</label><div class="in"><select id="plan-target"></select></div></div>
-          <div class="f"><label for="plan-total">Ragnaröks in the season</label><div class="in"><input id="plan-total" type="number" min="1" max="99" inputmode="numeric"></div></div>
-          <div class="f"><label for="plan-done">Current Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="99" inputmode="numeric" aria-describedby="plan-of"><span id="plan-of" style="white-space:nowrap">/ 16</span></div></div>
-          <div class="f"><label for="plan-next">Next Ragnarök date</label><div class="in"><input id="plan-next" type="date"></div></div>
-        </div>
-        <p class="note" style="margin:0" id="plan-dates">Ragnarök comes every 4 days. Set the next date to see when each one happens.</p>
-        <div class="logbox">
-          <div class="group-label" style="margin-top:0">Your balance now</div>
-          <div class="fields">
-            <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
-          </div>
-          <p class="note" style="margin-top:8px">Type what you really have after spending. Every coin you add comes off what is still needed.</p>
-        </div>
-      </div>
-      <div id="plan-summary" class="col"></div>
+    <div class="fields rag-top">
+      <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf now</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
+      <div class="f"><label for="plan-done">Ragnarök</label><div class="in"><input id="plan-done" type="number" min="1" max="99" inputmode="numeric" aria-describedby="plan-of"><span id="plan-of" style="white-space:nowrap">/ 16</span></div></div>
+      <div class="f"><label for="plan-total">Season</label><div class="in"><input id="plan-total" type="number" min="1" max="99" inputmode="numeric"></div></div>
+      <div class="f"><label for="plan-next">Date</label><div class="in"><input id="plan-next" type="date"></div></div>
+      <select id="plan-target" hidden></select><p id="plan-dates" hidden></p>
     </div>
+    <div id="plan-summary"></div>
     <div class="tbl-wrap"><table class="road" id="plan-history"></table></div>
   </section>
 
@@ -640,11 +631,10 @@ function incOf(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)re
 function cumTo(k){var s=0;for(var j=1;j<=Math.min(k,CLAN_SAVE_END);j++)s+=incOf(j);return s;}
 function eventCard(k,target,need,got,saving){
   var done=need<0.0005, pct=target>0?Math.min(got/target,1)*100:100;
-  return '<div class="big coin"><div class="k"><i class="dot" style="background:var(--wolf)"></i>Wolf for Ragnarök #'+k+': still needed</div>'+
+  return '<div class="big coin"><div class="k"><i class="dot" style="background:var(--wolf)"></i>Ragnarök #'+k+' · Wolf needed</div>'+
     '<div class="v '+(done?'pos':'neg')+'">'+(done?'0 ✓':fM(need))+'</div>'+
-    (saving?'<div class="bar"><span style="width:'+pct.toFixed(1)+'%"></span></div>':'')+
-    '<div class="split"><span>Plan for this event '+fM(target)+'</span>'+(saving?'<span class="pos">Collected toward it '+fM(Math.min(got,target))+'</span>':'')+'</div>'+
-    (saving&&need>target+0.0005?'<div class="s neg" style="margin-top:6px">Includes '+fM(need-target)+' you are behind the plan</div>':'')+'</div>';}
+    (saving&&target?'<div class="bar"><span style="width:'+pct.toFixed(1)+'%"></span></div>'+
+      '<div class="split"><span>Plan '+fM(target)+'</span><span class="pos">Collected '+fM(Math.min(got,target))+'</span></div>':'')+'</div>';}
 function goalCard(name,col,label,cost,have,need,fmt){
   var done=need<0.0005, pct=cost>0?Math.min(have/cost,1)*100:100;
   return '<div class="big coin"><div class="k"><i class="dot" style="background:'+col+'"></i>'+label+': still needed</div>'+
@@ -655,10 +645,9 @@ function goalCard(name,col,label,cost,have,need,fmt){
 // The whole season, one row per Ragnarök, from the coin map.
 function clanStep(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)return CLAN[i].step;return '';}
 function renderSeason(have){
-  var P=S.plan, hist=document.getElementById('plan-history'), showDate=!!P.next, pre=showDate?4:3;
-  var h='<thead><tr><th>Ragnarök</th>'+(showDate?'<th>Date</th>':'')+'<th>Status</th><th style="text-align:left">Clan plan step</th>'+
-    '<th>Plan Wolf</th><th>Plan total</th><th>Still needed</th></tr></thead><tbody>';
-  h+='<tr class="next"><td colspan="'+pre+'" style="text-align:left;font-family:var(--f-body);font-weight:600">Your Wolf now</td><td></td><td></td><td class="pos"><b>'+fM(have)+'</b></td></tr>';
+  var P=S.plan, hist=document.getElementById('plan-history'), showDate=!!P.next, pre=showDate?3:2;
+  var h='<thead><tr><th>Ragnarök</th>'+(showDate?'<th>Date</th>':'')+'<th>Status</th><th>Plan</th><th>Needed</th></tr></thead><tbody>';
+  h+='<tr class="next"><td colspan="'+pre+'" style="text-align:left;font-family:var(--f-body);font-weight:600">Wolf now</td><td></td><td class="pos"><b>'+fM(have)+'</b></td></tr>';
   var mark=have; // what you will have if each coming event brings exactly what it still needs
   for(var k=1;k<=P.total;k++){
     var done=k<=P.done, isNext=k===P.done+1, inc=incOf(k), saving=k<=CLAN_SAVE_END;
@@ -669,8 +658,7 @@ function renderSeason(have){
       need=n<0.0005?'<td class="pos">'+(inc?'0 ✓':'—')+'</td>':'<td class="neg">'+(isNext?'<b>':'')+fM(n)+(isNext?'</b>':'')+'</td>';}
     else need='<td>—</td>';
     h+='<tr class="'+(done?'done':'')+'"><td>#'+k+'</td>'+(showDate?'<td style="font-family:var(--f-body)">'+fDate(ragDate(k))+'</td>':'')+
-      '<td>'+st+'</td><td style="text-align:left;font-family:var(--f-body)">'+(clanStep(k)||'—')+'</td>'+
-      '<td>'+(inc?fM(inc):'—')+'</td><td>'+(saving&&cumTo(k)?fM(cumTo(k)):'—')+'</td>'+need+'</tr>';
+      '<td>'+st+'</td><td>'+(inc?fM(inc):'—')+'</td>'+need+'</tr>';
   }
   hist.innerHTML=h+'</tbody>';
 }
