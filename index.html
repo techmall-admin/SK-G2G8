@@ -117,6 +117,10 @@ header .sp{flex:1}
 .road tr.next td{background:var(--accent-soft)}
 .neg{color:var(--bad)}
 .pos{color:var(--ok)}
+.big.coin .k{display:flex;align-items:center;gap:6px;font-weight:600}
+.big.coin .bar{height:8px;border-radius:99px;background:var(--bad-soft);overflow:hidden;margin:10px 0 6px;box-shadow:inset 0 0 0 1px var(--bad)}
+.big.coin .bar span{display:block;height:100%;background:var(--ok);transition:width .25s}
+.big.coin .split{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:600}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
 .tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
 .tabs button:hover{color:var(--fg)}
@@ -598,6 +602,13 @@ document.getElementById('jumps').addEventListener('click',function(e){
 document.getElementById('clan-rag').addEventListener('input',function(){var v=parseInt(this.value,10);if(isNaN(v))return;
   S.plan.done=v;syncRag();touch();renderPlan();});
 
+// One coin card: what you collected (green) against what is still needed (red), with a bar.
+function coinCard(name,col,have,cost,need,per,L,fmt){
+  var pct=cost>0?Math.min(have/cost,1)*100:100;
+  return '<div class="big coin"><div class="k"><i class="dot" style="background:'+col+'"></i>'+name+'</div>'+
+    '<div class="v '+(need?'neg':'pos')+'">'+(need?fmt(per):'0')+'</div><div class="s">needed per event from now'+(need&&L>0?' ('+L+' left)':'')+'</div>'+
+    '<div class="bar" role="img" aria-label="'+name+': '+fmt(have)+' collected, '+fmt(need)+' still needed"><span style="width:'+pct.toFixed(1)+'%"></span></div>'+
+    '<div class="split"><span class="pos">Collected '+fmt(Math.min(have,cost||have))+'</span><span class="neg">Still needed '+fmt(need)+'</span></div></div>';}
 function renderPlan(){
   renderClan();updateTabCounts();
   var P=S.plan, next=S.grade+1, sum=document.getElementById('plan-summary'), hist=document.getElementById('plan-history');
@@ -618,9 +629,7 @@ function renderPlan(){
   else{
     var t=totals(P.target), needW=Math.max(t.w-S.wolf,0), needD=Math.max(t.d-S.dragon,0), L=P.left;
     var perW=L>0?needW/L:needW, perD=L>0?needD/L:needD;
-    var h='<div class="bigs two">'+
-      '<div class="big"><div class="v">'+(needW?fM(perW):'0')+'</div><div class="k">Wolf needed per event from now</div><div class="s">'+fM(needW)+' still to collect over '+L+' event'+(L===1?'':'s')+'</div></div>'+
-      '<div class="big"><div class="v">'+(needD?fD(perD):'0')+'</div><div class="k">Dragon needed per event from now</div><div class="s">'+fD(needD)+' still to collect</div></div></div>';
+    var h='<div class="bigs two">'+coinCard('Wolf','var(--wolf)',S.wolf,t.w,needW,perW,L,fM)+coinCard('Dragon','var(--dragon)',S.dragon,t.d,needD,perD,L,fD)+'</div>';
     // Everything is measured from your real balance now (coins you spent are already gone from it).
     var alerts=['<div class="alert info" style="font-weight:400">You have <b>'+fM(S.wolf)+'</b> Wolf and <b>'+fD(S.dragon)+'</b> Dragon now. Reaching G'+P.target+' costs '+fM(t.w)+' Wolf and '+fD(t.d)+' Dragon in shop buys.</div>'];
     if(!needW&&!needD)alerts.push('<div class="alert ok">Your balance already covers G'+P.target+'.</div>');
@@ -631,16 +640,17 @@ function renderPlan(){
     sum.innerHTML=h+alerts.join('');
   }
 
-  renderSeason(perW||0,perD||0,next>8);
+  renderSeason(perW||0,perD||0,next>8,needW||0,needD||0);
 }
 
 // The whole season, one row per Ragnarök: what happened, what is next, and what each coming event must bring.
 function clanStep(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)return CLAN[i].step;return '';}
-function renderSeason(perW,perD,allDone){
+function renderSeason(perW,perD,allDone,needW,needD){
   var P=S.plan, hist=document.getElementById('plan-history'), showDate=!!P.next, pre=showDate?4:3;
   var h='<thead><tr><th>Ragnarök</th>'+(showDate?'<th>Date</th>':'')+'<th>Status</th><th style="text-align:left">Clan plan step</th>'+
-    '<th>Collect Wolf</th><th>Collect Dragon</th><th>Have Wolf by then</th><th>Have Dragon by then</th></tr></thead><tbody>';
-  h+='<tr class="next"><td colspan="'+pre+'" style="text-align:left;font-family:var(--f-body);font-weight:600">Your balance now</td><td></td><td></td><td><b>'+fM(S.wolf)+'</b></td><td><b>'+fD(S.dragon)+'</b></td></tr>';
+    '<th>Collect Wolf</th><th>Collect Dragon</th><th>Wolf still needed after</th><th>Dragon still needed after</th></tr></thead><tbody>';
+  h+='<tr class="next"><td colspan="'+pre+'" style="text-align:left;font-family:var(--f-body);font-weight:600">Your balance now</td><td></td><td></td><td class="'+(needW?'neg':'pos')+'"><b>'+(needW?fM(needW):'0 ✓')+'</b></td><td class="'+(needD?'neg':'pos')+'"><b>'+(needD?fD(needD):'0 ✓')+'</b></td></tr>';
+  function left(v,fmt,show){if(!show)return '<td></td>';v=Math.max(v,0);if(v<0.0005)return '<td class="pos">0 ✓</td>';return '<td class="neg">'+fmt(v)+'</td>';}
   for(var k=1;k<=P.total;k++){
     var done=k<=P.done, isNext=k===P.done+1, ahead=k-P.done, show=!done&&!allDone;
     if(done){h+='<tr class="done"><td>#'+k+'</td>'+(showDate?'<td style="font-family:var(--f-body)">'+fDate(ragDate(k))+'</td>':'')+
@@ -649,7 +659,7 @@ function renderSeason(perW,perD,allDone){
     h+='<tr class="'+(done?'done':'')+'"><td>#'+k+'</td>'+(showDate?'<td style="font-family:var(--f-body)">'+fDate(ragDate(k))+'</td>':'')+
       '<td>'+st+'</td><td style="text-align:left;font-family:var(--f-body)">'+(clanStep(k)||'—')+'</td>'+
       '<td>'+(show?(isNext?'<b>':'')+'+'+fM(perW)+(isNext?'</b>':''):'')+'</td><td>'+(show?(isNext?'<b>':'')+'+'+fD(perD)+(isNext?'</b>':''):'')+'</td>'+
-      '<td>'+(show?fM(S.wolf+perW*ahead):'')+'</td><td>'+(show?fD(S.dragon+perD*ahead):'')+'</td></tr>';
+      left(needW-perW*ahead,fM,show)+left(needD-perD*ahead,fD,show)+'</tr>';
   }
   hist.innerHTML=h+'</tbody>';
 }
