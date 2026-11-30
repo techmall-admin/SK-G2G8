@@ -263,7 +263,6 @@ details li{margin:3px 0}
           <div class="group-label" style="margin-top:0">Your balance now</div>
           <div class="fields">
             <div class="f"><label for="rb-wolf"><i class="dot" style="background:var(--wolf)"></i>Wolf</label><div class="in"><input id="rb-wolf" type="number" min="0" step="any" inputmode="decimal"><span>M</span></div></div>
-            <div class="f"><div class="lrow"><label for="rb-dragon"><i class="dot" style="background:var(--dragon)"></i>Dragon</label><div class="seg" data-f="dragon" role="group" aria-label="Dragon unit"><button type="button" data-u="K" title="Thousands">K</button><button type="button" data-u="M" title="Millions">M</button></div></div><div class="in"><input id="rb-dragon" type="number" min="0" step="any" inputmode="decimal"></div></div>
           </div>
           <p class="note" style="margin-top:8px">Type what you really have after spending. Every coin you add comes off what is still needed.</p>
         </div>
@@ -664,7 +663,8 @@ function renderSeason(have){
   var mark=have; // what you will have if each coming event brings exactly what it still needs
   for(var k=1;k<=P.total;k++){
     var done=k<=P.done, isNext=k===P.done+1, inc=incOf(k), saving=k<=CLAN_SAVE_END;
-    var st=done?'<span class="st ok">Done</span>':isNext?'<span class="st" style="background:var(--accent);color:#fff">Next</span>':'<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
+    var running=isNext&&(!P.next||daysUntil(P.next)<=0), afterRun=k===P.done+2&&(!P.next||daysUntil(P.next)<=0);
+    var st=done?'<span class="st ok">Done</span>':running?'<span class="st" style="background:var(--ok);color:#fff">Running</span>':(isNext||afterRun)?'<span class="st" style="background:var(--accent);color:#fff">Next</span>':'<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
     var need='';
     if(!done){var n=saving?Math.max(cumTo(k)-mark,0):inc; if(saving)mark=Math.max(mark,cumTo(k));
       need=n<0.0005?'<td class="pos">'+(inc?'0 ✓':'—')+'</td>':'<td class="neg">'+(isNext?'<b>':'')+fM(n)+(isNext?'</b>':'')+'</td>';}
@@ -681,10 +681,10 @@ document.getElementById('plan-done').addEventListener('input',function(){var v=p
 document.getElementById('plan-next').addEventListener('change',function(){S.plan.next=this.value||'';advanceByDate();touch();renderPlan();});
 // balance inputs in this tab write the same Wolf / Dragon as the Calculator tab
 document.getElementById('rb-wolf').addEventListener('input',function(){var v=parseFloat(this.value);S.wolf=isNaN(v)?0:Math.max(v,0);touch();renderInputs();renderResults();});
-document.getElementById('rb-dragon').addEventListener('input',function(){var v=parseFloat(this.value);S.dragon=(isNaN(v)?0:Math.max(v,0))*UNITS.dragon[S.dragonUnit];touch();renderInputs();renderResults();});
+(document.getElementById('rb-dragon')||document.createElement('input')).addEventListener('input',function(){var v=parseFloat(this.value);S.dragon=(isNaN(v)?0:Math.max(v,0))*UNITS.dragon[S.dragonUnit];touch();renderInputs();renderResults();});
 
 function syncStartInputs(){
-  var B=ensureBase();[['rb-wolf',+B.w.toPrecision(6)],['rb-dragon',+(B.d/UNITS.dragon[S.dragonUnit]).toPrecision(6)]].forEach(function(x){
+  var B=ensureBase();[['rb-wolf',+B.w.toPrecision(6)]].forEach(function(x){
     var el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=x[1];});
 }
 function renderInputs(){
