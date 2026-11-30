@@ -614,18 +614,26 @@ function renderPlan(){
   var P=S.plan, sum=document.getElementById('plan-summary');
   var k=P.done+1, have=S.wolf, over=k>P.total;
   if(over){sum.innerHTML='<div class="res-head"><span class="gbadge" style="background:var(--accent)">✓</span><h2>Season finished</h2></div>';renderSeason(have);return;}
-  var today=daysUntil(ragDate(k))===0, saving=k<=CLAN_SAVE_END;
-  var plan=incOf(k), need=saving?Math.max(cumTo(k)-have,0):plan, got=saving?Math.max(have-cumTo(k-1),0):0, done=need<0.0005;
-  var pct=plan>0?Math.min(got/plan*100,100):100;
+  var today=daysUntil(ragDate(k))===0, saving=k<=CLAN_SAVE_END, plan=incOf(k);
+  // Balance when this event started (taken automatically the first time the page sees it), so today's coins can be told apart.
+  var st0=P.start; if(!st0||st0.rag!==k)st0=P.start={rag:k,w:have}; if(have<st0.w)st0.w=have;
+  var got=have-st0.w;                                   // collected today
+  var target=saving?Math.min(plan,Math.max(cumTo(k)-st0.w,0)):plan; // one event gives at most its plan (160)
+  var left=Math.max(target-got,0);                      // still needed today
+  var short=saving?Math.max(cumTo(k)-have-left,0):0;    // behind the plan beyond today
+  var pct=target>0?Math.min(got/target*100,100):100, done=left<0.0005;
   var h='<div class="res-head"><span class="gbadge" style="background:var(--accent)">#'+k+'</span><div><h2>'+(today?'Ragnarök today':'Next Ragnarök')+'</h2>'+
     '<div class="note" style="margin:2px 0 0">'+fDate(ragDate(k))+' · '+(clanStep(k)||'')+'</div></div><div class="sp"></div>'+
-    '<span class="pill '+(done?'ok':'warn')+'">'+(done?'Done for this event':'Collect '+fM(need))+'</span></div>';
+    (short?'<span class="pill" style="background:var(--bad-soft);color:var(--bad)">Behind by '+fM(short)+'</span>':'<span class="pill ok">On plan</span>')+'</div>';
   h+='<div class="bigs">'+
-    '<div class="big"><div class="v" style="color:'+(done?'var(--ok)':'var(--bad)')+'">'+(done?'0':fM(need))+'</div><div class="k">Wolf needed '+(today?'today':'next event')+'</div></div>'+
-    '<div class="big"><div class="v">'+(plan?fM(plan):'0')+'</div><div class="k">Plan for this event</div></div>'+
+    '<div class="big"><div class="v" style="color:'+(done?'var(--ok)':'var(--bad)')+'">'+(done?'0 ✓':fM(left))+'</div><div class="k">Still needed '+(today?'today':'next event')+' (max '+fM(plan||0)+')</div></div>'+
+    '<div class="big"><div class="v" style="color:'+(short?'var(--bad)':'var(--ok)')+'">'+(short?fM(short):'0')+'</div><div class="k">Deficit (behind the plan)</div></div>'+
     '<div class="big"><div class="v" style="color:var(--ok)">'+fM(have)+'</div><div class="k">Wolf you have</div></div></div>';
-  if(saving&&plan)h+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%;background:var(--ok)"></i></div><div class="bar-cap"><span>Collected for this event: '+fM(Math.min(got,plan))+'</span><span>'+Math.floor(pct)+'%</span></div>';
+  if(target)h+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%;background:var(--ok)"></i></div><div class="bar-cap"><span>Collected today: '+fM(Math.max(got,0))+' of '+fM(target)+'</span><span>'+Math.floor(pct)+'%</span></div>';
+  if(short&&saving){var end=cumTo(CLAN_SAVE_END), reach=end-short;
+    h+='<div class="alert bad" style="margin-top:12px">Each Ragnarök gives at most 160M, so this deficit does not go away by itself. At 160M per event you reach '+fM(reach)+' by Ragnarök '+CLAN_SAVE_END+', '+fM(short)+' short of '+fM(end)+'.</div>';}
   sum.innerHTML=h+'<div style="height:14px"></div>';
+  P._left=left;P._short=short;
   renderSeason(have);
 }
 
@@ -649,17 +657,19 @@ function goalCard(name,col,label,cost,have,need,fmt){
 function clanStep(k){for(var i=0;i<CLAN.length;i++)if(k>=CLAN[i].a&&k<=CLAN[i].b)return CLAN[i].step;return '';}
 function renderSeason(have){
   var P=S.plan, hist=document.getElementById('plan-history');
-  var h='<thead><tr><th>Ragnarök</th><th>Date</th><th class="r">Plan</th><th class="r">Needed</th><th class="r">Status</th></tr></thead><tbody>';
-  var mark=have, nextShown=false; // what you will have if each coming event brings exactly what it still needs
+  var h='<thead><tr><th>Ragnarök</th><th>Date</th><th class="r">Plan</th><th class="r">Needed</th><th class="r">Deficit after</th><th class="r">Status</th></tr></thead><tbody>';
+  var proj=have+(P._left||0); // balance after today if you collect what today still needs
   for(var k=1;k<=P.total;k++){
-    var dd=daysUntil(ragDate(k)), done=dd<0, inc=incOf(k), saving=k<=CLAN_SAVE_END, st, need='—', cls='';
+    var dd=daysUntil(ragDate(k)), done=dd<0, inc=incOf(k), saving=k<=CLAN_SAVE_END, cur=k===P.done+1, st, need='—', def='—';
     if(done)st='<span class="st ok">Done</span>';
-    else if(dd===0){st='<span class="st" style="background:var(--ok);color:#fff">Running</span>';nextShown=false;}
-    else if(!nextShown&&(k===P.done+1||k===P.done+2&&daysUntil(ragDate(P.done+1))===0)){st='<span class="st" style="background:var(--accent);color:#fff">Next</span>';nextShown=true;}
+    else if(dd===0)st='<span class="st" style="background:var(--ok);color:#fff">Running</span>';
+    else if(cur||k===P.done+2&&daysUntil(ragDate(P.done+1))===0)st='<span class="st" style="background:var(--accent);color:#fff">Next</span>';
     else st='<span class="st" style="background:var(--bg);color:var(--muted)">Coming</span>';
-    if(!done){var n=saving?Math.max(cumTo(k)-mark,0):inc; if(saving)mark=Math.max(mark,cumTo(k));
-      need=n<0.0005?(inc?'<span class="pos">0 ✓</span>':'—'):'<span class="neg">'+(k===P.done+1?'<b>':'')+fM(n)+(k===P.done+1?'</b>':'')+'</span>';}
-    h+='<tr'+(done?' style="opacity:.55"':'')+'><td>#'+k+'</td><td>'+fDate(ragDate(k))+'</td><td class="r">'+(inc?fM(inc):'—')+'</td><td class="r">'+need+'</td><td class="r">'+st+'</td></tr>';
+    if(!done){var n=cur?(P._left||0):(saving?Math.min(inc,Math.max(cumTo(k)-proj,0)):inc);
+      if(!cur&&saving)proj+=n;
+      need=n<0.0005?(inc?'<span class="pos">0 ✓</span>':'—'):(cur?'<b>':'')+fM(n)+(cur?'</b>':'');
+      if(saving){var d=Math.max(cumTo(k)-proj,0);def=d<0.0005?'<span class="pos">0</span>':'<span class="neg">'+fM(d)+'</span>';}}
+    h+='<tr'+(done?' style="opacity:.55"':'')+'><td>#'+k+'</td><td>'+fDate(ragDate(k))+'</td><td class="r">'+(inc?fM(inc):'—')+'</td><td class="r">'+need+'</td><td class="r">'+def+'</td><td class="r">'+st+'</td></tr>';
   }
   hist.innerHTML=h+'</tbody>';
 }
